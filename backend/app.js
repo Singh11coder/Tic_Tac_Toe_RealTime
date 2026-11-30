@@ -10,6 +10,8 @@ const io = new Server(server,{
       origin:"http://localhost:5173"
    }
 })
+
+
 let waitingUser = null;
 let games = new Map();
 let board = ["","","","","","","","",""]
@@ -23,6 +25,25 @@ const winners = [
     [1,4,7],
     [2,5,8]
 ] 
+
+const isWin = (board) => {
+   for (let winner of winners) {
+        let ind1 = winner[0];
+        let ind2 = winner[1];
+        let ind3 = winner[2];
+
+        if (
+            board[ind1] !== "" &&
+            board[ind1] === board[ind2] &&
+            board[ind2] === board[ind3]
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+     
 io.on("connection",(socket) => {
     console.log("User Connected",socket.id);
    
@@ -47,8 +68,19 @@ io.on("connection",(socket) => {
        if(game.currentTurn != socket.id)return ;
 
        const symbol = game.players[0] == socket.id ? "X" : "O";
-
+ 
        game.board[index] = symbol;
+       
+       if(isWin(game.board)){
+          io.to(roomId).emit("winner",{
+             player:socket.id,
+             symbol,
+             board:game.board
+          });
+          console.log("Winner",socket.id);
+          games.delete(game);
+          return;
+       }
 
        game.currentTurn = game.players[0] === socket.id
                 ? game.players[1]
@@ -62,6 +94,7 @@ io.on("connection",(socket) => {
                 symbol
             }
       });
+      
     })
 
     if(waitingUser === null){
